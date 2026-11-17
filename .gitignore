@@ -1,0 +1,9 @@
+.Renviron
+.Rhistory
+.RData
+.Rproj.user
+.Ruserdata
+.positai
+*.rds
+data/
+output/

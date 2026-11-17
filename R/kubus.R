@@ -1,0 +1,180 @@
+compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_var) {
+  
+  vars <- setdiff(c(var, var_geolevel, var_crossing), NA)
+  vars_grouping <- setdiff(c(var_geolevel, var_crossing), NA)
+  var_label_input <- get_variable_labels(data[[var]])
+  
+  data %>%
+    select(all_of(vars), all_of(weight_var)) %>%
+    drop_na(all_of(vars))  %>%
+    group_by(across(all_of(vars))) %>%
+    summarise(n = n(),
+              n_weighted = sum(.data[[weight_var]]),
+              .groups = "drop") %>%
+    complete(!!! syms(vars), fill = list(n = 0, n_weighted = 0)) %>%
+    group_by(across(all_of(vars_grouping))) %>%
+    mutate(n_total = sum(n)) %>%
+    ungroup() %>%
+    rename_to_generic_cols(var, var_geolevel, var_crossing) %>%
+    format_output_cols(var, var_label_input)
+  
+}
+
+# compute_counts(data_subset, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", weight_var = WEIGHT_VAR)
+# compute_counts(data, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", var_crossing = c("BMGSO4S1"), weight_var = "weegfactor")
+# compute_counts(data, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", var_crossing = c("BMGSO4S1", "BMLFO4S2"), weight_var = "weegfactor")
+
+
+compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSING_SETS, weight_var = WEIGHT_VAR) {
+  
+  geolevel_vars_used <- unique(crossing_sets$var_geolevel)
+  crossing_vars_used <- setdiff(unique(crossing_sets$var_crossing), NA)
+  vars <- c(var, geolevel_vars_used, crossing_vars_used, weight_var)
+
+  data_subset <- data %>%
+    select(all_of(vars))
+  
+  pmap(crossing_sets, function(var_geolevel, var_crossing) {
+    compute_counts(
+      data = data_subset, 
+      var = var,
+      var_geolevel = var_geolevel,
+      var_crossing = if (is.na(var_crossing)) NULL else var_crossing, 
+      weight_var = weight_var
+      )
+    }) %>%
+    bind_rows()
+  
+}
+
+
+convert_counts_to_cube <- function(data, crossing_labels, indicatoren, period) {
+  
+  aantallen_gewogen <- data %>%
+    mutate(variablecode = build_swing_name(indicatoren, var, var_value),
+           periodcode = period) %>%
+    {if ("crossing1" %in% names(data)) recode_crossing_labels(., crossing_labels) else .} %>%
+    select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers = crossing1, n_weighted, n_total)
+  
+  aantallen_ongewogen <- aantallen_gewogen %>%
+    distinct(geolevelcode, geoitemcode, cubemembers, .keep_all = TRUE) %>%
+    mutate(variablecode = str_replace(variablecode, "_[0-9]$", "_ong")) %>%
+    select(everything(), value = n_total, -n_weighted)
+
+  aantallen_gewogen %>%
+    select(everything(), value = n_weighted, -n_total) %>%
+    bind_rows(aantallen_ongewogen)
+
+}
+
+# compute_counts_by_crossing(data, var = spss_indicatoren[1]) %>%
+#   convert_counts_to_cube(CROSSING_LABELS, indicatoren, period = 2025)
+
+
+
+build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit = "personen", source = "km", filter_binary = TRUE, add_name_and_description = TRUE) {
+  
+  meta_indicatorenoverzicht <- indicatoren %>%
+    select(var = indicatornaam_spss, 
+           swingnaam = indicatornaam_swing,
+           name_swing,
+           description_swing,
+           RoundOff = roundoff_swing)
+  
+  meta_databestand <- data_list %>%
+    bind_rows() %>%
+    select(var, var_label, var_value, value_label) %>%
+    distinct()
+    
+  meta_bron <- meta_indicatorenoverzicht %>%
+    left_join(meta_databestand, by = "var")
+  
+  meta_indicatoren <- meta_bron %>%
+    mutate(`Indicator code` = paste0(swingnaam, "_", var_value),
+           Unit = unit,
+           Source = source,
+           `Data type` = "Numeric",
+           Visible = 0,
+           Cube = 1) %>%
+    select(swingnaam,
+           `Indicator code`,
+           Name = name_swing,
+           Description = description_swing,
+           Unit,
+           Source,
+           `Data type`,
+           Visible,
+           Cube,
+           RoundOff)
+  
+  meta_ongewogen <- meta_indicatoren %>%
+    select(-`Indicator code`, -Name) %>%
+    distinct() %>%
+    mutate(`Indicator code` = paste0(swingnaam, "_ong"),
+           Name = "Totaal aantal ongewogen")
+  
+  meta_gewogen <- meta_indicatoren %>%
+    group_by(swingnaam) %>%
+    mutate(Formula = str_c(`Indicator code`, collapse = "+")) %>%
+    ungroup() %>%
+    mutate(`Indicator code` = paste0(swingnaam, "_gew"),
+           Name = "Totaal aantal gewogen") %>%
+    distinct()
+  
+  meta_percentages <- meta_indicatoren %>%
+    group_by(swingnaam) %>%
+    mutate(Formula = str_c(`Indicator code`, collapse = "+")) %>%
+    ungroup() %>%
+    mutate(Formula = glue("({`Indicator code`}/({Formula}))*100"),
+           `Indicator code` = paste0(`Indicator code`, "_perc"),
+           Name = Name,
+           Unit = "p",
+           `Data type` = "Percentage (mean)",
+           `Aggregation indicator` = paste0(swingnaam, "_gew"),
+           `Threshold value` = 50,
+           `Threshold indicator` = paste0(swingnaam, "_ong"),
+           Visible = 1)
+  
+  if (filter_binary) {
+    
+    meta_percentages <- meta_percentages %>%
+      group_by(swingnaam) %>%
+      filter(!(n_distinct(`Indicator code`) == 2 & str_detect(`Indicator code`, "0_perc$"))) %>%
+      ungroup()
+    
+  }
+
+  metadata <- meta_indicatoren %>%
+    bind_rows(meta_gewogen) %>%
+    bind_rows(meta_ongewogen) %>%
+    bind_rows(meta_percentages) %>%
+    arrange(swingnaam) %>%
+    select(`Indicator code`, Name, Description, Unit, Source, `Aggregation indicator`,
+           Formula, `Data type`, Visible, `Threshold value`, `Threshold indicator`,
+           Cube, RoundOff)
+  
+  if (add_name_and_description) {
+    
+    metadata <- INDICATORS_CAT %>% 
+      select(`Indicator code` = `Indicatornaam swing`,
+             Name = `Name Swing`,
+             Description = `Description Swing`) %>%
+      mutate(`Indicator code` = paste0(`Indicator code`, "_perc")) %>%
+      right_join(metadata, 
+                 by = "Indicator code", 
+                 suffix = c("_x", "_y")) %>%
+      mutate(Name = coalesce(Name_x, Name_y),
+             Description = coalesce(Description_x, Description_y)) %>%
+      select(`Indicator code`, Name, Description, everything(), -Name_x, -Name_y, -Description_x, -Description_y) %>%
+      arrange(Visible)
+    
+  }
+  
+  return(metadata)
+
+}
+
+# build_metadata(results, INDICATOR_OVERVIEW)
+
+# Name samenstellen op basis van Name + value_label
+# Of vooraf de SPSS labels aanpassen of achteraf de metadata aanpassen
