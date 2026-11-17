@@ -1,6 +1,6 @@
 # Environment leegmaken
 rm(list = ls())
- 
+
 # Libraries laden
 library(glue)
 library(haven)
@@ -11,30 +11,61 @@ library(simplermarkdown)
 library(tidyverse)
 library(dplyr)
 library(sjlabelled)
-  
+
 # Functies laden
 list.files("R/", full.names = TRUE) %>%
   discard(~ str_detect(.x, "examples\\.R$")) %>%
   walk(source)
 
-# Data inladen
-DATA <- haven::read_spss("../../../../4. Analyse/Databestanden/Eindbestanden/Eindbestand Kindmonitor 2025 Provincie Limburg.sav") %>%
-  mutate(LimburgNoord = ifelse(GGDregio == "Limburg-Noord", 1, NA),
-         provincie = 12,
-         Gemeentecode = ifelse(GGDregio == "Limburg-Noord", Gemeentecode, NA))
+# Data inladen: Kies welk bestand je in wil laden
+#DATA <- haven::read_spss("../../../../4. Analyse/Databestanden/Eindbestanden/Eindbestand Kindmonitor 2025 Provincie Limburg.sav") %>%
+DATA <- haven::read_spss("../../../../4. Analyse/Data/Werkbestanden/2024 STAP6_Totaal Limburg en NL DEF (N=454342).sav") %>%
+  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
+         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
+         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
+         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode2, NA))
+
+# Data trendbestand inladen
+#2022
+DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2022 met indicatoren 2024.sav") %>%
+  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
+         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
+         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
+         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
+
+#2020
+DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2020 met indicatoren 2024.sav") %>%
+  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
+         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
+         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
+         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
+
+#2016
+DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2016 met indicatoren 2024.sav") %>%
+  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
+         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
+         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
+         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
+
+#2012
+DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2012 met indicatoren 2024.sav") %>%
+  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
+         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
+         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
+         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
 
 # Indicatorenoverzicht inladen
-INDICATOR_OVERVIEW <- read_xlsx("../../../Themaboom Kindmonitor 2025.xlsx") %>%
-  filter(`Inladen in Swing` == "Ja") %>%
-  filter_out(Thema == "Achtergrondkenmerken") %>%                              
-  select(indicatornaam_swing = `Indicatornaam swing`, 
-         indicatornaam_spss = `Indicatornaam SPSS`,
-         name_swing = `Name Swing`,
-         description_swing = `Description Swing`,
-         roundoff_swing = `Roundoff`)
+INDICATOR_OVERVIEW <- read_xlsx("analyseschema gmvo_pensioen.xlsx") %>%
+  filter(inladen_in_Swing == "Ja") %>%
+  # filter_out(Thema == "Achtergrondkenmerken") %>%                              
+  select(indicatornaam_swing, 
+         indicatornaam_spss,
+         name_swing,
+         description_swing,
+         roundoff_swing)
 
 # Informatie over categorische indicatoren inladen
-INDICATORS_CAT <- read_xlsx("../../../Themaboom Kindmonitor 2025.xlsx", sheet = "Swingnamen categoriale vars") 
+INDICATORS_CAT <- read_xlsx("analyseschema gmvo_pensioen.xlsx", sheet = "Swingnamen categoriale vars") 
 
 # Filteren op indicatoren die in Swing moeten worden ingeladen
 INDICATORS_SPSS <- pull(INDICATOR_OVERVIEW, indicatornaam_spss)
@@ -44,8 +75,8 @@ if(length(INDICATORS_SPSS[!INDICATORS_SPSS %in% names(DATA)]) == 0) {
   
   print("Alle indicatoren komen voor in de data.")
   
-  } else { print("Niet alle indicatoren uit de themaboom komen voor in de data")
-    
+} else { print("Niet alle indicatoren uit de themaboom komen voor in de data")
+  
 }
 
 # Alleen de relevante indicatoren voor de analyse uit de data selecteren
@@ -65,7 +96,7 @@ swing_metadata <- build_metadata(results, INDICATOR_OVERVIEW)
 
 # Kubusdata en metadata opslaan
 write.xlsx(list(data = swing_data,
-                metadata = swing_metadata), paste0("Output/kubusdata limburg, limburg-noord, gemeenten en wijken", format(Sys.time(), " %d-%m-%y"),".xlsx"))
+                metadata = swing_metadata), paste0("Output/kubusdata nederland, limburg, limburg-noord, gemeenten, wijken 2024", format(Sys.time(), " %d-%m-%y"),".xlsx"))
 
 # Check of er namen langer zijn dan 100 tekens
 swing_metadata %>%  

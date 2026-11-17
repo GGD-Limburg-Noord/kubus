@@ -12,6 +12,9 @@ compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_
               n_weighted = sum(.data[[weight_var]]),
               .groups = "drop") %>%
     complete(!!! syms(vars), fill = list(n = 0, n_weighted = 0)) %>%
+    mutate(                                                                       #toegevoegd door KdK 12-11-26
+      n_weighted = if_else(n < MINIMUM_PER_CELL, -99996, n_weighted)              #MINIMUM_PER_CELL wordt gedefinieerd in constants.
+    ) %>%                                                                         #toegevoegd door KdK 12-11-26
     group_by(across(all_of(vars_grouping))) %>%
     mutate(n_total = sum(n)) %>%
     ungroup() %>%
@@ -20,6 +23,7 @@ compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_
   
 }
 
+# tibble = compute_counts(DATA_SUBSET, var = INDICATORS_SPSS[1], var_geolevel = "WijkNoord", weight_var = WEIGHT_VAR)
 # compute_counts(data_subset, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", weight_var = WEIGHT_VAR)
 # compute_counts(data, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", var_crossing = c("BMGSO4S1"), weight_var = "weegfactor")
 # compute_counts(data, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", var_crossing = c("BMGSO4S1", "BMLFO4S2"), weight_var = "weegfactor")
@@ -30,7 +34,7 @@ compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSI
   geolevel_vars_used <- unique(crossing_sets$var_geolevel)
   crossing_vars_used <- setdiff(unique(crossing_sets$var_crossing), NA)
   vars <- c(var, geolevel_vars_used, crossing_vars_used, weight_var)
-
+  
   data_subset <- data %>%
     select(all_of(vars))
   
@@ -41,38 +45,44 @@ compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSI
       var_geolevel = var_geolevel,
       var_crossing = if (is.na(var_crossing)) NULL else var_crossing, 
       weight_var = weight_var
-      )
-    }) %>%
+    )
+  }) %>%
     bind_rows()
   
 }
 
 
 convert_counts_to_cube <- function(data, crossing_labels, indicatoren, period) {
-  
+
   aantallen_gewogen <- data %>%
     mutate(variablecode = build_swing_name(indicatoren, var, var_value),
            periodcode = period) %>%
     {if ("crossing1" %in% names(data)) recode_crossing_labels(., crossing_labels) else .} %>%
-    select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers = crossing1, n_weighted, n_total)
-  
+    mutate(cubemembers = if("crossing1" %in% names(data)) crossing1 else NA_character_) %>%           #toegevoegd door KdK 13-11-26, nodig als je helemaal geen kruisingen wilt
+    #select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers = crossing1, n_weighted, n_total)
+    select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers, n_weighted, n_total) 
+
   aantallen_ongewogen <- aantallen_gewogen %>%
     distinct(geolevelcode, geoitemcode, cubemembers, .keep_all = TRUE) %>%
     mutate(variablecode = str_replace(variablecode, "_[0-9]$", "_ong")) %>%
-    select(everything(), value = n_total, -n_weighted)
+    select(everything(), value = n_total, -n_weighted) 
 
   aantallen_gewogen %>%
     select(everything(), value = n_weighted, -n_total) %>%
     bind_rows(aantallen_ongewogen)
-
+  
 }
 
 # compute_counts_by_crossing(data, var = spss_indicatoren[1]) %>%
 #   convert_counts_to_cube(CROSSING_LABELS, indicatoren, period = 2025)
 
+# data = results[[1]]
+# crossing_labels = CROSSING_LABELS
+# indicatoren = INDICATOR_OVERVIEW
+# period = PERIOD
 
 
-build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit = "personen", source = "km", filter_binary = TRUE, add_name_and_description = TRUE) {
+build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit = "personen", source = "gmvo", filter_binary = TRUE, add_name_and_description = TRUE) {
   
   meta_indicatorenoverzicht <- indicatoren %>%
     select(var = indicatornaam_spss, 
@@ -85,7 +95,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
     bind_rows() %>%
     select(var, var_label, var_value, value_label) %>%
     distinct()
-    
+  
   meta_bron <- meta_indicatorenoverzicht %>%
     left_join(meta_databestand, by = "var")
   
@@ -143,7 +153,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
       ungroup()
     
   }
-
+  
   metadata <- meta_indicatoren %>%
     bind_rows(meta_gewogen) %>%
     bind_rows(meta_ongewogen) %>%
@@ -156,9 +166,9 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
   if (add_name_and_description) {
     
     metadata <- INDICATORS_CAT %>% 
-      select(`Indicator code` = `Indicatornaam swing`,
-             Name = `Name Swing`,
-             Description = `Description Swing`) %>%
+      select(`Indicator code` = indicatornaam_swing,
+             Name = name_swing,
+             Description = description_swing) %>%
       mutate(`Indicator code` = paste0(`Indicator code`, "_perc")) %>%
       right_join(metadata, 
                  by = "Indicator code", 
@@ -171,7 +181,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
   }
   
   return(metadata)
-
+  
 }
 
 # build_metadata(results, INDICATOR_OVERVIEW)
