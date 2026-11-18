@@ -18,41 +18,7 @@ list.files("R/", full.names = TRUE) %>%
   walk(source)
 
 # Data inladen: Kies welk bestand je in wil laden
-#DATA <- haven::read_spss("../../../../4. Analyse/Databestanden/Eindbestanden/Eindbestand Kindmonitor 2025 Provincie Limburg.sav") %>%
-DATA <- haven::read_spss("../../../../4. Analyse/Data/Werkbestanden/2024 STAP6_Totaal Limburg en NL DEF (N=454342).sav") %>%
-  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
-         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
-         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
-         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode2, NA))
-
-# Data trendbestand inladen
-#2022
-DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2022 met indicatoren 2024.sav") %>%
-  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
-         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
-         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
-         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
-
-#2020
-DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2020 met indicatoren 2024.sav") %>%
-  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
-         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
-         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
-         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
-
-#2016
-DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2016 met indicatoren 2024.sav") %>%
-  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
-         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
-         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
-         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
-
-#2012
-DATA <- haven::read_spss("../../../../4. Analyse/Data/Trendbestanden/Deelbestanden/UPDATE2026_Trendbestand 2012 met indicatoren 2024.sav") %>%
-  mutate(Nederland = ifelse(Nederland == 1, 1, NA),
-         provincie = ifelse(MIREB201 == 23 | MIREB201 == 24, 12, NA),
-         LimburgNoord = ifelse(MIREB201 == 23, 1, NA),
-         Gemeentecode = ifelse(MIREB201 == 23, Gemeentecode, NA))
+DATA <- haven::read_spss(file.choose()) 
 
 # Indicatorenoverzicht inladen
 INDICATOR_OVERVIEW <- read_xlsx("analyseschema gmvo_pensioen.xlsx") %>%
@@ -69,13 +35,18 @@ INDICATORS_CAT <- read_xlsx("analyseschema gmvo_pensioen.xlsx", sheet = "Swingna
 
 # Filteren op indicatoren die in Swing moeten worden ingeladen
 INDICATORS_SPSS <- pull(INDICATOR_OVERVIEW, indicatornaam_spss)
+OVERVIEW <- data.frame(INDICATOR_SPSS = INDICATOR_OVERVIEW$indicatornaam_spss, 
+                       PERIOD = INDICATOR_OVERVIEW$time)
 
 # Check of alle indicatoren voorkomen in de data
 if(length(INDICATORS_SPSS[!INDICATORS_SPSS %in% names(DATA)]) == 0) {
   
   print("Alle indicatoren komen voor in de data.")
   
-} else { print("Niet alle indicatoren uit de themaboom komen voor in de data")
+} else { 
+  
+  print("Niet alle indicatoren uit het indicatoroverzicht voor in de data. Deze indicatoren missen in de data: ")
+  noquote(INDICATORS_SPSS[!INDICATORS_SPSS %in% names(DATA)])
   
 }
 
@@ -95,6 +66,12 @@ swing_data <- map(results, function(x) convert_counts_to_cube(x, CROSSING_LABELS
 swing_metadata <- build_metadata(results, INDICATOR_OVERVIEW)
 
 # Kubusdata en metadata opslaan
+# Check of er output map is, maak deze anders aan
+if(!"output" %in% dir()) {
+  dir.create("output")
+}
+
+# Sla data op
 write.xlsx(list(data = swing_data,
                 metadata = swing_metadata), paste0("Output/kubusdata nederland, limburg, limburg-noord, gemeenten, wijken 2024", format(Sys.time(), " %d-%m-%y"),".xlsx"))
 
