@@ -2,7 +2,7 @@ WEIGHT_VAR <- "ewGGD"             # 2024, 2022, 2016
 #WEIGHT_VAR <- "ewGGDkern"         # 2020
 #WEIGHT_VAR <- "weegfactor3"       # 2012
 UNIT <- "personen"
-SOURCE <- "gmvo"
+SOURCE <- "gmj"
 PERIOD <- 2024
 MINIMUM_PER_CELL <- 5
 
