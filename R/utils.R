@@ -36,7 +36,8 @@ recode_crossing_labels <- function(data, crossing_labels) {
 
 build_swing_name <- function(indicatoren, var, var_value) {
   
-  swing_naam <- indicatoren$indicatornaam_swing[indicatoren$indicatornaam_spss %in% var]
+  swing_naam <- indicatoren$indicatornaam_swing[indicatoren$indicatornaam_spss %in% var] %>%
+    unique() # SVDS TOEGEVOEGD
   
   glue("{swing_naam}_{var_value}")
     
