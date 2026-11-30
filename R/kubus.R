@@ -188,3 +188,27 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
 
 # Name samenstellen op basis van Name + value_label
 # Of vooraf de SPSS labels aanpassen of achteraf de metadata aanpassen
+
+make_cat_var <- function(data, indicatoren) {
+  
+  dummy_cols(data,
+             select_columns = unique(str_extract(indicatoren$indicatornaam_spss[grep("_", indicatoren$indicatornaam_spss)], '.+(?=_[0-9]+$)')),
+             ignore_na = T) -> data_met_cat
+  
+  # Voeg labels toe aan categorische indicatoren
+  names(data_met_cat) %>%
+    grep("_[0-9]$", ., value = TRUE) %>% # Selecteer variabelen met _
+    sapply(function(x) {
+      
+      source_var <- str_extract(x, '.+(?=_[0-9]+$)')
+      
+      paste0(get_variable_labels(data_met_cat[source_var]), ": ",
+             val_label(data_met_cat[source_var], sub(".*_", "", x)))
+      
+    }) -> labels
+  
+  data_met_cat %>% 
+    set_variable_labels(!!!labels) -> data_met_cat
+  
+  return(data_met_cat)
+}
