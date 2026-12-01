@@ -1,2 +1,4 @@
 # kubus
-Transformeer monitordata naar Swing kubusdata
+Doel: transformeer monitordata naar Swing kubusdata.
+
+Gebruik het stappenplan om aan de slag te gaan.
