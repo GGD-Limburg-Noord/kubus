@@ -82,9 +82,3 @@ if(!"output" %in% dir()) {
 write.xlsx(list(data = swing_data,
                 metadata = swing_metadata), 
            paste0("Output/kubusdata GMJ 2 2023", format(Sys.time(), " %d-%m-%y"),".xlsx"))
-
-# Check of er namen langer zijn dan 100 tekens
-swing_metadata %>%  
-  filter(nchar(Name) > 100) %>% 
-  pull(Name) %>%
-  unique()

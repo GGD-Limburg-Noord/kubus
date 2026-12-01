@@ -185,6 +185,20 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL,
     
   }
   
+  
+  # Check of er namen langer zijn dan 100 tekens
+  if (metadata %>% filter(nchar(Name) > 100) %>% nrow() > 0) {
+    
+    metadata %>%  
+      filter(nchar(Name) > 100) %>% 
+      pull(Name) %>%
+      unique() -> long_names
+    
+    warning(glue("De naam van deze indicatoren is te lang (> 100 tekens): 
+                 \n{paste(long_names, collapse = '\n')}"))
+    
+  }
+  
   return(metadata)
   
 }
