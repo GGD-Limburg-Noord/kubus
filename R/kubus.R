@@ -191,9 +191,17 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
 
 make_cat_var <- function(data, indicatoren) {
   
-  dummy_cols(data,
-             select_columns = unique(str_extract(indicatoren$indicatornaam_spss[grep("_", indicatoren$indicatornaam_spss)], '.+(?=_[0-9]+$)')),
-             ignore_na = T) -> data_met_cat
+  if (length(grep("_", indicatoren$indicatornaam_spss)) == 0) {
+    
+    data_met_cat <- data
+    
+    warning("Er zijn geen indicatoren met _ in het indicatorenoverzicht. Er worden geen nieuwe variabelen aangemaakt.")
+    
+  } else {
+    
+    dummy_cols(data,
+               select_columns = unique(str_extract(indicatoren$indicatornaam_spss[grep("_", indicatoren$indicatornaam_spss)], '.+(?=_[0-9]+$)')),
+               ignore_na = T) -> data_met_cat
   
   # Voeg labels toe aan categorische indicatoren
   names(data_met_cat) %>%
@@ -207,8 +215,10 @@ make_cat_var <- function(data, indicatoren) {
       
     }) -> labels
   
-  data_met_cat %>% 
+    data_met_cat %>% 
     set_variable_labels(!!!labels) -> data_met_cat
+    
+  }
   
   return(data_met_cat)
 }

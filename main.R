@@ -11,27 +11,33 @@ library(simplermarkdown)
 library(tidyverse)
 library(dplyr)
 library(sjlabelled)
+library(fastDummies)
 
 # Functies laden
 list.files("R/", full.names = TRUE) %>%
   discard(~ str_detect(.x, "examples\\.R$")) %>%
+  discard(~ str_detect(.x, "constants.R$")) %>% # Alleen juiste contstants inladen
   walk(source)
 
 # Data inladen: Kies welk bestand je in wil laden
 DATA <- haven::read_spss(file.choose()) 
 
 # Indicatorenoverzicht inladen
-INDICATOR_OVERVIEW <- read_xlsx("analyseschema gmvo_pensioen.xlsx") %>%
-  filter(inladen_in_Swing == "Ja") %>%
-  # filter_out(Thema == "Achtergrondkenmerken") %>%                              
-  select(indicatornaam_swing, 
-         indicatornaam_spss,
-         name_swing,
-         description_swing,
-         roundoff_swing)
+INDICATOR_OVERVIEW <- read_xlsx("input/indicators.xlsx") %>%
+  filter(filter == 0) %>%                                
+  select(indicatornaam_swing = `Indicatornaam swing`, 
+         indicatornaam_spss = `Indicatornaam SPSS`,
+         name_swing = `Name Swing`,
+         description_swing = `Description Swing`,
+         roundoff_swing = `Roundoff`,
+         time = jaar)
 
 # Informatie over categorische indicatoren inladen
-INDICATORS_CAT <- read_xlsx("analyseschema gmvo_pensioen.xlsx", sheet = "Swingnamen categoriale vars") 
+make_cat_var(data = DATA, indicatoren = INDICATOR_OVERVIEW) -> DATA
+
+# Alternatief: laad een losse excelsheet met informatie over categorische variabelen in
+# Gebruik je dit, voeg dan ook bij de functie swing_metadata hieronder dit argument toe: add_name_and_description = FALSE
+#INDICATORS_CAT <- read_xlsx("analyseschema gmvo_pensioen.xlsx", sheet = "Swingnamen categoriale vars") 
 
 # Filteren op indicatoren die in Swing moeten worden ingeladen
 INDICATORS_SPSS <- pull(INDICATOR_OVERVIEW, indicatornaam_spss)
