@@ -2,8 +2,8 @@ WEIGHT_VAR <- "weegfactor_gemeentelijk"
 UNIT <- "personen"
 SOURCE <- "gmj"
 PERIOD_VAR <- "Onderzoeksjaar"
-THRESHOLD_QUESTION <- 70 # minimale N per vraag
-THRESHOLD_CATEGORY <- 70 # minimale N per antwoordcategorie
+THRESHOLD_QUESTION <- 5 # minimale N per vraag
+THRESHOLD_CATEGORY <- 30 # minimale N per antwoordcategorie
 
 #GEOLEVELS <- read_xlsx("input/geolevels.xlsx")
 

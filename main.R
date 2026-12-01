@@ -59,13 +59,14 @@ if(length(INDICATORS_SPSS[!INDICATORS_SPSS %in% names(DATA)]) == 0) {
 # Alleen de relevante indicatoren voor de analyse uit de data selecteren
 # Hierdoor wordt het script sneller
 DATA_SUBSET <- DATA %>%
-  select(all_of(setdiff(c(INDICATORS_SPSS, VARS_GEOLEVEL, VARS_CROSSING, WEIGHT_VAR), NA)))
+  select(all_of(setdiff(c(INDICATORS_SPSS, VARS_GEOLEVEL, VARS_CROSSING, WEIGHT_VAR, PERIOD_VAR), NA)))
 
 # Cijfers per indicator berekenen
-results <- map(INDICATORS_SPSS, function(x) compute_counts_by_crossing(DATA_SUBSET, x), .progress = TRUE)
+results <- pmap(OVERVIEW, function(INDICATOR_SPSS, PERIOD) compute_counts_by_crossing(DATA_SUBSET, INDICATOR_SPSS, PERIOD), .progress = TRUE)
+
 
 # Cijfers omzetten naar kubusdata
-swing_data <- map(results, function(x) convert_counts_to_cube(x, CROSSING_LABELS, INDICATOR_OVERVIEW, period = PERIOD)) %>%
+swing_data <- map(results, function(x) convert_counts_to_cube(x, CROSSING_LABELS, INDICATOR_OVERVIEW)) %>%
   bind_rows()
 
 # Metadata aanmaken
@@ -79,7 +80,8 @@ if(!"output" %in% dir()) {
 
 # Sla data op
 write.xlsx(list(data = swing_data,
-                metadata = swing_metadata), paste0("Output/kubusdata nederland, limburg, limburg-noord, gemeenten, wijken 2024", format(Sys.time(), " %d-%m-%y"),".xlsx"))
+                metadata = swing_metadata), 
+           paste0("Output/kubusdata GMJ 2 2023", format(Sys.time(), " %d-%m-%y"),".xlsx"))
 
 # Check of er namen langer zijn dan 100 tekens
 swing_metadata %>%  

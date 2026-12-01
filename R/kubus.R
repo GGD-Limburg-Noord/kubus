@@ -1,4 +1,4 @@
-compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_var) {
+compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_var, period, minimum_per_cel = THRESHOLD_CATEGORY) {
   
   vars <- setdiff(c(var, var_geolevel, var_crossing), NA)
   vars_grouping <- setdiff(c(var_geolevel, var_crossing), NA)
@@ -12,14 +12,13 @@ compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_
               n_weighted = sum(.data[[weight_var]]),
               .groups = "drop") %>%
     complete(!!! syms(vars), fill = list(n = 0, n_weighted = 0)) %>%
-    mutate(                                                                       #toegevoegd door KdK 12-11-26
-      n_weighted = if_else(n < MINIMUM_PER_CELL, -99996, n_weighted)              #MINIMUM_PER_CELL wordt gedefinieerd in constants.
-    ) %>%                                                                         #toegevoegd door KdK 12-11-26
+    mutate(n_weighted = if_else(n < minimum_per_cel, -99996, n_weighted)) %>%                                                                         #toegevoegd door KdK 12-11-26
     group_by(across(all_of(vars_grouping))) %>%
     mutate(n_total = sum(n)) %>%
     ungroup() %>%
     rename_to_generic_cols(var, var_geolevel, var_crossing) %>%
-    format_output_cols(var, var_label_input)
+    format_output_cols(var, var_label_input) %>%
+    mutate(period = period) # SvdS added
   
 }
 
@@ -29,13 +28,17 @@ compute_counts <- function(data, var, var_geolevel, var_crossing = NULL, weight_
 # compute_counts(data, var = spss_indicatoren[1], var_geolevel = "GMVO_wijk", var_crossing = c("BMGSO4S1", "BMLFO4S2"), weight_var = "weegfactor")
 
 
-compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSING_SETS, weight_var = WEIGHT_VAR) {
+compute_counts_by_crossing <- function(data, var, period, period_var = PERIOD_VAR, 
+                                       crossing_sets = DEFAULT_CROSSING_SETS, weight_var = WEIGHT_VAR) {
   
   geolevel_vars_used <- unique(crossing_sets$var_geolevel)
   crossing_vars_used <- setdiff(unique(crossing_sets$var_crossing), NA)
-  vars <- c(var, geolevel_vars_used, crossing_vars_used, weight_var)
+  vars <- c(var, geolevel_vars_used, crossing_vars_used, weight_var, period_var) # SvdS added: period_var
   
   data_subset <- data %>%
+    filter(.data[[period_var]] == period) %>% # SvdS added: filter op jaar 
+    filter(!is.na(.data[[weight_var]])) %>% # SvdS added: filter op deelnemers met weegfactor
+    filter(.data[[weight_var]] != 0) %>% # SvdS added: filter op deelnemers met weegfactor die anders is dan 0
     select(all_of(vars))
   
   pmap(crossing_sets, function(var_geolevel, var_crossing) {
@@ -44,7 +47,8 @@ compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSI
       var = var,
       var_geolevel = var_geolevel,
       var_crossing = if (is.na(var_crossing)) NULL else var_crossing, 
-      weight_var = weight_var
+      weight_var = weight_var,
+      period = period # SvdS added: period = period
     )
   }) %>%
     bind_rows()
@@ -52,14 +56,13 @@ compute_counts_by_crossing <- function(data, var, crossing_sets = DEFAULT_CROSSI
 }
 
 
-convert_counts_to_cube <- function(data, crossing_labels, indicatoren, period) {
+convert_counts_to_cube <- function(data, crossing_labels, indicatoren) {
 
   aantallen_gewogen <- data %>%
     mutate(variablecode = build_swing_name(indicatoren, var, var_value),
            periodcode = period) %>%
     {if ("crossing1" %in% names(data)) recode_crossing_labels(., crossing_labels) else .} %>%
-    mutate(cubemembers = if("crossing1" %in% names(data)) crossing1 else NA_character_) %>%           #toegevoegd door KdK 13-11-26, nodig als je helemaal geen kruisingen wilt
-    #select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers = crossing1, n_weighted, n_total)
+    mutate(cubemembers = if("crossing1" %in% names(data)) crossing1 else NA_character_) %>%          
     select(variablecode, periodcode, geolevelcode, geoitemcode, cubemembers, n_weighted, n_total) 
 
   aantallen_ongewogen <- aantallen_gewogen %>%
@@ -82,7 +85,9 @@ convert_counts_to_cube <- function(data, crossing_labels, indicatoren, period) {
 # period = PERIOD
 
 
-build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit = "personen", source = "gmvo", filter_binary = TRUE, add_name_and_description = TRUE) {
+build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, 
+                           unit = UNIT, source = SOURCE, threshold = THRESHOLD_QUESTION, 
+                           filter_binary = TRUE, add_name_and_description = FALSE) {
   
   meta_indicatorenoverzicht <- indicatoren %>%
     select(var = indicatornaam_spss, 
@@ -141,7 +146,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL, unit 
            Unit = "p",
            `Data type` = "Percentage (mean)",
            `Aggregation indicator` = paste0(swingnaam, "_gew"),
-           `Threshold value` = 50,
+           `Threshold value` = threshold, # SvdS aangepast
            `Threshold indicator` = paste0(swingnaam, "_ong"),
            Visible = 1)
   
