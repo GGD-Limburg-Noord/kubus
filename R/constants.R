@@ -1,5 +1,5 @@
 # Inladen excelbestanden
-GEOLEVELS <- read_xlsx("input/geolevels.xlsx")
+#GEOLEVELS <- read_xlsx("input/geolevels.xlsx")
 ALGEMEEN <- read_xlsx("input/input.xlsx", sheet = 'Algemeen')
 CROSSINGS <- read_xlsx("input/input.xlsx", sheet = 'Kruisingen')
 GEOLEVEL_KEYS <- read_xlsx("input/input.xlsx", sheet = 'Gebiedsniveaus') %>%
