@@ -17,7 +17,6 @@ library(fastDummies)
 list.files("R/", full.names = TRUE) %>%
   discard(~ str_detect(.x, "examples\\.R$")) %>%
   discard(~ str_detect(.x, "constants_gmvo.R$")) %>% # Alleen juiste contstants inladen
-  discard(~ str_detect(.x, "constants_gmj.R$")) %>%
   walk(source)
 
 # Data inladen: Kies welk bestand je in wil laden
@@ -25,7 +24,6 @@ DATA <- haven::read_spss(file.choose())
 
 # Indicatorenoverzicht inladen
 INDICATOR_OVERVIEW <- read_xlsx("input/indicators.xlsx") %>%
-  filter(filter == 0) %>%                                
   select(indicatornaam_swing = `Indicatornaam swing`, 
          indicatornaam_spss = `Indicatornaam SPSS`,
          name_swing = `Name Swing`,
