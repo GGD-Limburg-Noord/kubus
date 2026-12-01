@@ -1,6 +1,5 @@
 # Inladen excelbestanden
-
-#GEOLEVELS <- read_xlsx("input/geolevels.xlsx")
+GEOLEVELS <- read_xlsx("input/geolevels.xlsx")
 ALGEMEEN <- read_xlsx("input/input.xlsx", sheet = 'Algemeen')
 CROSSINGS <- read_xlsx("input/input.xlsx", sheet = 'Kruisingen')
 GEOLEVEL_KEYS <- read_xlsx("input/input.xlsx", sheet = 'Gebiedsniveaus') %>%
@@ -14,14 +13,6 @@ PERIOD_VAR <- ALGEMEEN$jaarvariabele
 THRESHOLD_QUESTION <- ALGEMEEN$`minimale N per vraag`
 THRESHOLD_CATEGORY <- ALGEMEEN$`minimale N per antwoordcategorie`
 
-# GEOLEVEL_KEYS <- data.frame(
-#   geolevelcode = c("vrln", 
-#                    "gemeente"
-#                    ),
-#   geolevelvar =  c("GGDregio_leerling2023", 
-#                    "Gemeentecode2023"
-#                    )
-# )
 VARS_GEOLEVEL <- unique(GEOLEVEL_KEYS$geolevelvar)
 
 VARS_CROSSING <- c(NA, unique(CROSSINGS$variabele))
