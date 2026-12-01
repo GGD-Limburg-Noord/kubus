@@ -90,6 +90,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL,
                            filter_binary = TRUE, add_name_and_description = FALSE) {
   
   meta_indicatorenoverzicht <- indicatoren %>%
+    distinct(indicatornaam_spss, .keep_all = TRUE) %>% # SvdS toegevoegd zodat van indicatoren met meerdere jaren niet meerdere keren de metadata gemaakt wordt
     select(var = indicatornaam_spss, 
            swingnaam = indicatornaam_swing,
            name_swing,
@@ -105,7 +106,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL,
     left_join(meta_databestand, by = "var")
   
   meta_indicatoren <- meta_bron %>%
-    mutate(`Indicator code` = paste0(swingnaam, "_", var_value),
+    mutate(`Indicator code` = paste0(swingnaam, "_", var_value), 
            Unit = unit,
            Source = source,
            `Data type` = "Numeric",
@@ -125,14 +126,14 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL,
   meta_ongewogen <- meta_indicatoren %>%
     select(-`Indicator code`, -Name) %>%
     distinct() %>%
-    mutate(`Indicator code` = paste0(swingnaam, "_ong"),
+    mutate(`Indicator code` = paste0(swingnaam, "_ong"), 
            Name = "Totaal aantal ongewogen")
   
   meta_gewogen <- meta_indicatoren %>%
     group_by(swingnaam) %>%
     mutate(Formula = str_c(`Indicator code`, collapse = "+")) %>%
     ungroup() %>%
-    mutate(`Indicator code` = paste0(swingnaam, "_gew"),
+    mutate(`Indicator code` = paste0(swingnaam, "_gew"), 
            Name = "Totaal aantal gewogen") %>%
     distinct()
   
@@ -147,7 +148,7 @@ build_metadata <- function(data_list, indicatoren, indicatoren_cat = NULL,
            `Data type` = "Percentage (mean)",
            `Aggregation indicator` = paste0(swingnaam, "_gew"),
            `Threshold value` = threshold, # SvdS aangepast
-           `Threshold indicator` = paste0(swingnaam, "_ong"),
+           `Threshold indicator` = paste0(swingnaam, "_ong"), 
            Visible = 1)
   
   if (filter_binary) {

@@ -17,6 +17,7 @@ library(fastDummies)
 list.files("R/", full.names = TRUE) %>%
   discard(~ str_detect(.x, "examples\\.R$")) %>%
   discard(~ str_detect(.x, "constants_gmvo.R$")) %>% # Alleen juiste contstants inladen
+  discard(~ str_detect(.x, "constants_gmj.R$")) %>%
   walk(source)
 
 # Data inladen: Kies welk bestand je in wil laden
