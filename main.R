@@ -16,7 +16,7 @@ library(fastDummies)
 # Functies laden
 list.files("R/", full.names = TRUE) %>%
   discard(~ str_detect(.x, "examples\\.R$")) %>%
-  discard(~ str_detect(.x, "constants.R$")) %>% # Alleen juiste contstants inladen
+  discard(~ str_detect(.x, "constants_gmvo.R$")) %>% # Alleen juiste contstants inladen
   walk(source)
 
 # Data inladen: Kies welk bestand je in wil laden
@@ -64,7 +64,6 @@ DATA_SUBSET <- DATA %>%
 # Cijfers per indicator berekenen
 results <- pmap(OVERVIEW, function(INDICATOR_SPSS, PERIOD) compute_counts_by_crossing(DATA_SUBSET, INDICATOR_SPSS, PERIOD), .progress = TRUE)
 
-
 # Cijfers omzetten naar kubusdata
 swing_data <- map(results, function(x) convert_counts_to_cube(x, CROSSING_LABELS, INDICATOR_OVERVIEW)) %>%
   bind_rows()
@@ -81,4 +80,4 @@ if(!"output" %in% dir()) {
 # Sla data op
 write.xlsx(list(data = swing_data,
                 metadata = swing_metadata), 
-           paste0("Output/kubusdata GMJ 2 2023", format(Sys.time(), " %d-%m-%y"),".xlsx"))
+           paste0("Output/kubusdata GMJ 2023", format(Sys.time(), " %d-%m-%y"),".xlsx"))
